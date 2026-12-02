@@ -1,0 +1,12 @@
+# Dependencies that may run install scripts. @parcel/watcher (through sass)
+# ships prebuilt binaries for every platform as optional dependencies, so its
+# build script, which would compile it from source, is not needed.
+allowBuilds:
+  '@parcel/watcher': false
+
+# pnpm holds back versions published in the last day. These were the latest
+# releases when the project was upgraded; drop each entry once it is older.
+minimumReleaseAgeExclude:
+  - '@testing-library/user-event@14.6.14'
+  - '@vitejs/plugin-react@6.3.1'
+  - vite@8.4.1
