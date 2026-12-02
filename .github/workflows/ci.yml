@@ -1,44 +1,200 @@
 name: CI
 
-# Only on pull requests. A `push` trigger as well would double every run for
-# any branch that has a PR open, since both events fire for the same commit.
+# Formatting, lint, typecheck, tests (with coverage) and the production build,
+# each its own job so they all run side by side: the run takes as long as the
+# slowest one, not the sum of them. `CI passed` needs them all, so it is the
+# one check to require in branch protection.
+#
+# Runs on pull requests and on every push to master. The push run is what the
+# README's CI badge shows and what Release and Pages wait for (they start from
+# its `workflow_run`), so nothing is published until master has passed. Only
+# master gets a push run: a `push` trigger on every branch would double each
+# run for any branch with a pull request open.
+#
+# Node and pnpm come from `devEngines` in package.json, never from versions
+# written here.
 on:
+    push:
+        branches: [master]
     pull_request:
         branches: [master]
     workflow_dispatch:
 
+permissions:
+    contents: read
+
+# A new push to a pull request cancels its older run. Runs on master are never
+# cancelled: each one is what releases its commit.
 concurrency:
-    group: ci-${{ github.workflow }}-${{ github.ref }}
-    cancel-in-progress: true
+    group: ci-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-    verify:
-        name: Lint, typecheck, test, build
+    format:
+        name: Format
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         steps:
-            - name: Checkout
-              uses: actions/checkout@v7
-
-            - name: Set up Node
-              uses: actions/setup-node@v7
+            - name: Check out
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  node-version: 26
-                  cache: npm
+                  persist-credentials: false
 
-            - name: Install dependencies
-              run: npm ci
+            # Reads `devEngines.runtime` from package.json (a minimum, so the
+            # newest matching Node).
+            - name: Set up Node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: package.json
+
+            # Reads `devEngines.packageManager` from package.json and caches the
+            # pnpm store, keyed on pnpm-lock.yaml.
+            - name: Set up pnpm
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+              with:
+                  cache: true
+
+            - name: Install
+              run: pnpm install --frozen-lockfile
 
             - name: Check formatting
-              run: npm run format:check
+              run: pnpm format:check
+
+    lint:
+        name: Lint
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - name: Check out
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: package.json
+
+            - name: Set up pnpm
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+              with:
+                  cache: true
+
+            - name: Install
+              run: pnpm install --frozen-lockfile
 
             - name: Lint
-              run: npm run lint
+              run: pnpm lint
+
+    typecheck:
+        name: Typecheck
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - name: Check out
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: package.json
+
+            - name: Set up pnpm
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+              with:
+                  cache: true
+
+            - name: Install
+              run: pnpm install --frozen-lockfile
 
             - name: Typecheck
-              run: npm run typecheck
+              run: pnpm typecheck
+
+    # Vitest with V8 coverage. The report goes to Codecov, which draws the
+    # README's coverage badge; the upload needs the CODECOV_TOKEN secret, and a
+    # failed upload never fails the run. The suite takes seconds, so it is not
+    # sharded: a second shard would cost more in setup than it saves.
+    test:
+        name: Test
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - name: Check out
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: package.json
+
+            - name: Set up pnpm
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+              with:
+                  cache: true
+
+            - name: Install
+              run: pnpm install --frozen-lockfile
 
             - name: Test
-              run: npm run test
+              run: pnpm test:coverage
+
+            - name: Upload coverage
+              if: ${{ !cancelled() }}
+              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              with:
+                  token: ${{ secrets.CODECOV_TOKEN }}
+                  files: coverage/lcov.info
+                  disable_search: true
+                  flags: unit
+                  fail_ci_if_error: false
+
+    # `vite build` alone: the Typecheck job already runs `tsc`, which
+    # `pnpm build` would otherwise repeat.
+    build:
+        name: Build
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - name: Check out
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: package.json
+
+            - name: Set up pnpm
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+              with:
+                  cache: true
+
+            - name: Install
+              run: pnpm install --frozen-lockfile
 
             - name: Build
-              run: npm run build
+              run: pnpm exec vite build
+
+    # One check that passes only when every job above passed, so branch
+    # protection needs to require only this, however the jobs above change.
+    passed:
+        name: CI passed
+        if: ${{ always() }}
+        needs: [format, lint, typecheck, test, build]
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Check every job passed
+              run: |
+                  if [ "$RESULTS" != "success" ]; then
+                    echo "One or more CI jobs did not pass: $NEEDS"
+                    exit 1
+                  fi
+              env:
+                  RESULTS: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || contains(needs.*.result, 'skipped') && 'skipped' || 'success' }}
+                  NEEDS: ${{ toJSON(needs) }}
