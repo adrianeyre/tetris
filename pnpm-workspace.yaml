@@ -4,9 +4,7 @@
 allowBuilds:
   '@parcel/watcher': false
 
-# pnpm holds back versions published in the last day. These were the latest
-# releases when the project was upgraded; drop each entry once it is older.
-minimumReleaseAgeExclude:
-  - '@testing-library/user-event@14.6.14'
-  - '@vitejs/plugin-react@6.3.1'
-  - vite@8.4.1
+# Vite's released peer range is still sass ^1.70.0; its main branch already
+# accepts sass 2. Drop this once a Vite release includes that wider range.
+overrides:
+  'vite>sass:peer': '^1.70.0 || ^2.0.0'

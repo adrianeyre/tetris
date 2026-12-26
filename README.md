@@ -5,7 +5,7 @@
 [![Release](https://github.com/adrianeyre/tetris/actions/workflows/release.yml/badge.svg?branch=master)](https://github.com/adrianeyre/tetris/actions/workflows/release.yml)
 [![Pages](https://github.com/adrianeyre/tetris/actions/workflows/pages.yml/badge.svg?branch=master)](https://github.com/adrianeyre/tetris/actions/workflows/pages.yml)
 [![Latest release](https://img.shields.io/github/v/release/adrianeyre/tetris?sort=semver)](https://github.com/adrianeyre/tetris/releases/latest)
-[![Node](https://img.shields.io/badge/node-%3E%3D26-339933?logo=node.js&logoColor=white)](package.json)
+[![Node](https://img.shields.io/badge/node-%3E%3D26.15.1-339933?logo=node.js&logoColor=white)](package.json)
 [![pnpm](https://img.shields.io/badge/pnpm-%3E%3D12-F69220?logo=pnpm&logoColor=white)](package.json)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
 [![semantic-release](https://img.shields.io/badge/semantic--release-conventionalcommits-e10079?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
@@ -21,7 +21,7 @@
 
 ## <a name="Install">Installation and Run</a>
 
-Node 26 or newer and pnpm 12 or newer are required (see `devEngines` in
+Node 26.15.1 or newer and pnpm 12 or newer are required (see `devEngines` in
 `package.json`).
 
 - To clone the repo and run the game
